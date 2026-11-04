@@ -1,6 +1,6 @@
 # Backlog — taking_the_story
 
-Prefix: STORY · Next ID: 3 · Schema: v1
+Prefix: STORY · Next ID: 4 · Schema: v1
 
 ## [STORY-1] WebSocket URL is hardcoded as `ws://`, so other players stay in the lobby on https
 
@@ -47,3 +47,34 @@ nginx already forwards the Upgrade headers for `/story/`.
 There are no tests. The part rotation (`calc_part`, including `reverse_order`)
 and the round lifecycle (`start_round`, `end_round`) are the obvious first
 candidates.
+
+## [STORY-3] A restart during a round freezes the game for good
+
+- **Status:** idea
+- **Priority:** unknown
+- **Size:** quick
+- **Depends on:** none
+- **Tags:** stability, bug
+- **Related:** INFRA-3
+
+Games, players and finished rounds are in SQLite on the
+`taking_the_story_data` volume and survive a restart, and the lobby and game
+pages poll `/api/game/{id}/state`, so they don't depend on the websocket. But
+the round timer is an asyncio task held only in `GameManager.timers`
+(`_round_timer` in `main.py`), and `startup()` does not recreate it. After a
+restart mid-round (a deploy, a crash, a host reboot), `end_round` is never
+called: the countdown reaches zero and the game stays on that round for ever.
+
+Drafts are also only in memory (`GameManager.drafts`). Open pages re-send
+theirs every 5 seconds over HTTP, so they come back soon after a restart; but if
+no page is open when the round ends, that round's text is lost.
+
+**What to do:** in `startup()`, for every game with `status = 'active'`, start
+`_round_timer` for the time left, from `round_start_time + round_duration`, and
+end the round at once if that has passed. Optionally keep drafts in a table
+(written by `set_draft`, read by `end_round`) so they survive too.
+
+### Acceptance criteria
+- [ ] Restarting the server mid-round, the round still ends when its time runs out, and the next round starts on every player's page
+- [ ] Restarting after a round's time has run out ends that round straight away
+- [ ] Text typed before a restart is kept in the round's entries
