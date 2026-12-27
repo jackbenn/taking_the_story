@@ -8,13 +8,18 @@ Live at <https://bennetto.com/story/>.
 
 ### Setup
 
-Python 3.9 or later; the deployed image runs 3.11. `uvicorn==0.34.0` will not
-install on 3.8, so if `python3 --version` is older, name a newer interpreter
-(`python3.11`) in its place.
+Python 3.9 or later; the deployed image runs 3.11, which `.python-version`
+pins. With [uv](https://docs.astral.sh/uv/):
 
 ```bash
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+uv venv && uv pip install -r requirements.txt
+```
+
+Without uv, name a Python 3.11 (`python3.11`) in place of `python3` if yours
+is another version (`uvicorn==0.34.0` will not install on 3.8):
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
 ### Run
